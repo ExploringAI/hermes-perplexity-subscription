@@ -1,0 +1,9 @@
+name: perplexity
+kind: model-provider
+version: "1.1.0"
+description: Perplexity Computer subscription via the Perplexity CLI
+capabilities: {}
+python_dependencies:
+  - jsonschema>=4.18,<5
+  - referencing>=0.30,<1
+
