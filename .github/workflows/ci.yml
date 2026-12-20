@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Offline tests (mocked CLI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Run unit tests
+        # PYTHONPATH is cleared so a Hermes packages tree can never shadow the
+        # plugin's own modules; the live test stays opt-in (LIVE_LIGHT).
+        run: env -u PYTHONPATH uv run --isolated --with jsonschema python -B -m unittest discover -s tests -v
+
+  quarantine:
+    name: Dependency release quarantine
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Resolve manifest dependencies, ignoring releases from the last 3 days
+        run: |
+          printf 'jsonschema>=4.18,<5\nreferencing>=0.30,<1\n' > requirements.in
+          uv pip compile requirements.in \
+            --quiet \
+            --python-version 3.11 \
+            --exclude-newer "$(date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%SZ)" \
+            -o requirements.txt
+          cat requirements.txt
+
+  validate:
+    name: Hermes plugin validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check out Hermes Agent (latest main)
+        run: git clone --depth 1 https://github.com/NousResearch/hermes-agent "$RUNNER_TEMP/hermes-agent"
+      - name: Sync Hermes dependencies
+        working-directory: ${{ runner.temp }}/hermes-agent
+        run: uv sync --frozen || uv sync
+      - name: Validate the plugin at this commit
+        env:
+          HERMES_HOME: ${{ runner.temp }}/hermes-home
+        run: uv run --project "$RUNNER_TEMP/hermes-agent" hermes plugins validate "$GITHUB_WORKSPACE" --install-deps
+      - name: Doctor
+        env:
+          HERMES_HOME: ${{ runner.temp }}/hermes-home
+        run: uv run --project "$RUNNER_TEMP/hermes-agent" hermes plugins doctor --ci "$GITHUB_WORKSPACE"

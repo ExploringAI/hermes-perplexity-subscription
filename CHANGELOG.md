@@ -4,6 +4,13 @@ All notable changes to this plugin are documented here. The version in
 `plugin.yaml` is the version of the code in the repository; catalog listings
 pin an exact commit SHA.
 
+## 1.2.1
+
+- Add a GitHub Actions workflow: the offline tests and a dependency release
+  quarantine on every push, plus `hermes plugins validate` and
+  `hermes plugins doctor` against a Hermes Agent checkout. Publishing token
+  permissions were the only reason 1.2.0 shipped without it.
+
 ## 1.2.0
 
 Packaging, documentation and tool-call reliability release.
