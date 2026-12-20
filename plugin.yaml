@@ -1,9 +1,10 @@
 name: perplexity
 kind: model-provider
-version: "1.1.0"
-description: Perplexity Computer subscription via the Perplexity CLI
+version: "1.2.0"
+description: Perplexity Computer subscription via the official Perplexity CLI (unofficial community integration)
+author: ExploringAI
+requires_hermes: ">=0.22.6"
 capabilities: {}
 python_dependencies:
   - jsonschema>=4.18,<5
   - referencing>=0.30,<1
-

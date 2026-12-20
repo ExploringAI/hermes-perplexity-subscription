@@ -88,6 +88,15 @@ class Tests(unittest.TestCase):
         self.assertEqual(last['finish_reason'], 'stop')
         self.assertEqual(last['message']['content'], 'PINE837')
 
+    @patch('transport.subprocess.run')
+    def test_reminder(self, run):
+        run.return_value = subprocess.CompletedProcess([], 0, b'ok')
+        t.complete('light', MSG, TOOLS)
+        self.assertIn(b'host functions', run.call_args.kwargs['input'])
+        self.assertIn(MSG[0]['content'].encode(), run.call_args.kwargs['input'])
+        t.complete('light', MSG)
+        self.assertNotIn(b'host functions', run.call_args.kwargs['input'])
+
     @patch.dict(os.environ, {'UNRELATED_SECRET':'hidden','WSLENV':'UNRELATED_SECRET'})
     @patch('transport.subprocess.run')
     def test_isolation(self, run):
