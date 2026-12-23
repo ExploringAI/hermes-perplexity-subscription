@@ -1,6 +1,6 @@
 name: perplexity-subscription-cli
 kind: model-provider
-version: "1.3.0"
+version: "1.4.0"
 description: Perplexity Computer subscription via the official Perplexity CLI (unofficial community integration)
 author: ExploringAI
 requires_hermes: ">=0.22.6"

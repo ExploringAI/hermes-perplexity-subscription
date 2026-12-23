@@ -133,21 +133,29 @@ it.
 - **No paid API fallback exists.** There is no Sonar API key path in the code,
   so exhaustion or outage surfaces as an error instead of silently spending on
   a different product.
-- Exhausted credits, an expired session or a vendor-side outage all appear as
-  `Perplexity request failed` / `Perplexity unavailable`; nothing is retried
-  against another provider by the plugin.
+- Exhausted credits, an expired session or a vendor-side outage each get their
+  own message (see *Failure messages*); nothing is retried against another
+  provider by the plugin.
 - Every request runs with `--device cloud --incognito --no-save-assets
-  --on-interaction deny --timeout 90s`, with a 110-second process timeout and
-  at most two concurrent requests per process.
+  --on-interaction deny --no-project --usage --json`, with at most two
+  concurrent requests per process. `--no-project` stops throwaway sessions
+  filing themselves into your Projects.
+- Each session is bounded by `--timeout` (default `90s`, override with
+  `HERMES_PPLX_TIMEOUT=2m`), and the child process 20 s later.
+- The vendor reports **credits and reads**, not tokens. Setup status shows the
+  top-up credit pool; per-turn `turn.usage` is read but not turned into fake
+  token counts.
 
 ## Model discovery
 
-`discover_models()` parses your account's own catalog, so the picker lists the
-`pplx_…` models your plan actually has instead of a hardcoded list that drifts.
-The four modes (`light`, `standard`, `high`, `ultra`) are always accepted as
-model ids; anything else must match a discovered `pplx_…` id. If discovery
-fails, the provider reports no models rather than inventing some — run
-`perplexity computer models` and compare.
+`discover_models()` reads `computer models --json --efforts`, so the picker
+lists the four **modes** (`light`, `standard`, `high`, `ultra`), your account's
+`pplx_…` models and their speed variants — not a hardcoded list that drifts.
+One structured call feeds both discovery and reasoning-effort verification.
+The four modes are always accepted as model ids; anything else must match a
+discovered `pplx_…` id. If discovery fails, the provider reports no models
+rather than inventing some — run `perplexity computer models --json` and
+compare.
 
 ## Reasoning effort
 
@@ -178,12 +186,18 @@ JSON protocol:
   tool names, invalid arguments, more than one call per reply, unmatched or
   incomplete tool-result history, and message roles outside
   `system`/`developer`/`user`/`assistant`/`tool`.
+- Unusable output is retried up to **3 attempts** with a corrective
+  instruction ("the previous response was rejected and no action was
+  executed…"). A rejected payload never reaches the host as a call, and the
+  retry budget is fixed so a confused model cannot spend your subscription
+  indefinitely.
 - A rejected payload produces no host action. **Approval and execution stay in
   Hermes** — the plugin never auto-approves, never disables a guard and never
   spawns Hermes to run commands.
-- No native streaming (chunks are buffered and replayed), no token/usage
-  accounting, and no sampling controls: those fields are absent rather than
-  faked.
+- No native streaming: the CLI delivers the complete answer in one event, so
+  chunks are buffered and replayed. No token counts either — the CLI reports
+  credits and reads, not tokens, and inventing `prompt_tokens` would be fiction.
+  Sampling controls are absent rather than faked.
 
 The model can still be wrong about *which* tool to call — schema validity is
 not correctness. Approvals and read-only defaults are what bound the damage.
@@ -215,19 +229,57 @@ Everything below is what a user should know before installing:
 
 Security reports: see [SECURITY.md](SECURITY.md).
 
+## Failure messages
+
+The CLI documents its exit statuses, and the plugin turns each one into an
+instruction instead of a shrug. The vendor's own `error` text is kept, with
+absolute paths replaced by `<path>`, and the session link is appended when the
+run created one:
+
+| Exit | Message you will see | What to do |
+|---|---|---|
+| 2 | `Perplexity rejected the request (bad arguments): …` | usually a model id or flag the plan does not accept |
+| 3 / 4 | `Perplexity CLI is not signed in…` / `rejected the sign-in` | `perplexity login --account-only`, then retry |
+| 5 | `The Perplexity session is waiting for input…` | answer at the session link, or `perplexity computer exec --resume <session>` |
+| 6 | `Perplexity CLI access is not enabled for this account` | CLI access is part of the plan; check the account |
+| 7 | `temporarily unavailable; retry later` | retried once automatically, then surfaced |
+| 8 | `This Perplexity CLI no longer works; run: perplexity update` | retrying without updating cannot succeed |
+| 9 | `credits or spending limit exhausted` | billing is web-only; there is no API fallback here |
+| 124 | `Perplexity timed out` | raise `HERMES_PPLX_TIMEOUT` (e.g. `2m`) or shorten the task |
+| 1 | `Perplexity request failed: …` | read the vendor message; sign-in is probed and reported if it is the cause |
+
+A sign-in probe runs **only** after a failure and is cached for 30 s, so the
+normal request path never pays a second CLI process.
+
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 |---|---|---|
 | `Cannot verify CLI.` at setup | `perplexity` not found where Hermes looks | install per the official guide; on Windows confirm `wsl.exe --cd '~' --exec .local/bin/perplexity computer models` works |
 | Setup says signed out | CLI session missing/expired | `perplexity login --account-only`, then re-select the provider |
+| Setup shows `credit pool 0 (exhausted)` | top-up credits are empty | the plan allowance is separate and still serves turns; only top-ups need billing |
 | `Status timed out` | CLI hangs on `login --status` | retry; if it persists, run the status command by hand and check WSL/network health |
-| No models in the picker | discovery failed or plan lacks Computer access | `perplexity computer models`; check the plan tier |
+| No models in the picker | discovery failed or plan lacks Computer access | `perplexity computer models --json`; check the plan tier |
 | `Unsupported reasoning effort; supported: …` | effort not offered by that model | pick a listed level, or unset effort |
 | `Perplexity busy` | more than two concurrent requests | retry; concurrency is capped per process |
-| `Perplexity timed out` | 90 s CLI / 110 s process bound hit | shorten the conversation or the task |
-| `Invalid host tool response` | model emitted an ambiguous call | retry; Hermes executed nothing |
-| `Perplexity request failed` | non-zero exit, e.g. credits exhausted | check usage in Perplexity; there is no API fallback |
+| `Invalid host tool response` after 3 attempts | model kept emitting unusable calls | retry the turn; Hermes executed nothing |
+| Very slow turns | prompt above ~10k tokens, or cold WSL | see *Speed* below |
+
+## Speed
+
+Measured on Windows + WSL, `light` mode, medians of three runs: a request at
+**~8k prompt tokens takes ~2.4 s**, at **~11k it takes ~6.9 s**, at ~13k ~7.3 s.
+Cost jumps roughly threefold across that threshold, and every tool step pays it
+again because the text protocol re-sends the whole conversation on a fresh
+cloud session. Practical consequences:
+
+- Keep sessions under ~10k tokens (fewer toolsets per chat, `/new` more often,
+  don't paste large files) — that is the single biggest win.
+- The first request after WSL has idled pays ~4.6 s to boot the distro; warm
+  invocations are ~0.15 s.
+- Streaming is not available from this CLI, so a turn is silent until it ends.
+- `light` is the fastest mode; `standard`, `high` and `ultra` are slower by
+  design.
 
 ## Checks
 

@@ -21,11 +21,12 @@ def requested(kwargs):
 
 
 def levels(model, invoke):
-    result = invoke(['models', '--efforts', '--json'], b'', 10)
+    """Efforts this model or speed actually offers, from `computer models --json --efforts`."""
+    result = invoke(['models', '--json', '--efforts'], b'', 10)
     try:
         if not result.returncode:
             for row in json.loads(result.stdout)['models']:
-                if row['model'] == model or any(s['model'] == model for s in row.get('speeds', [])):
+                if row['model'] == model or any(s['model'] == model for s in row.get('speeds') or []):
                     if isinstance(row.get('efforts'), list):
                         return tuple(level for level in LEVELS if level in row['efforts'])
     except (ValueError, TypeError, KeyError, AttributeError):

@@ -1,5 +1,4 @@
 from . import effort, transport
-import re
 import subprocess
 from types import SimpleNamespace
 from providers import register_provider
@@ -61,13 +60,10 @@ class Subscription(ProviderProfile):
 
     def discover_models(self, **kwargs):
         try:
-            result = transport.invoke(['models'], b'', kwargs.get('timeout', 10))
-            if result.returncode:
-                return None
-        except (OSError,subprocess.SubprocessError):
+            rows = transport.models(kwargs.get('timeout', 10))
+        except (OSError, ValueError, subprocess.SubprocessError):
             return None
-        return [dict(id=mid,label=label.strip(),note='') for mid,label in
-                re.findall(r'(?m)^ +([a-z0-9_]+)  +(.+)$',result.stdout.decode('utf-8', 'replace')) if mid.startswith('pplx_')] or None
+        return rows or None
 
     def fetch_models(self, **kwargs):
         return [row['id'] for row in self.discover_models(**kwargs) or []] or None
