@@ -4,6 +4,20 @@ All notable changes to this plugin are documented here. The version in
 `plugin.yaml` is the version of the code in the repository; catalog listings
 pin an exact commit SHA.
 
+## 1.3.0
+
+**Breaking:** the plugin and provider id changed from `perplexity` to
+`perplexity-subscription-cli`. Hermes already uses `perplexity` for its own
+Perplexity web-search provider, so the generic name invited exactly the
+collision the catalog review flagged. Anything pinned to
+`model.provider: perplexity` (or `--provider perplexity`) must use the new id;
+the display name stays **Perplexity (subscription)**, and the transport, tools
+and behaviour are unchanged.
+
+- `plugin.yaml` `name`, the `register_provider()` id, the README commands, the
+  local-copy path, `SECURITY.md` and the catalog entry filename all follow the
+  new id. The vendor CLI binary is still `perplexity`.
+
 ## 1.2.1
 
 - Add a GitHub Actions workflow: the offline tests and a dependency release

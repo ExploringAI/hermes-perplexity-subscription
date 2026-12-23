@@ -7,14 +7,15 @@ use a **Perplexity Computer subscription** through the vendor's own CLI,
 instead of a separately billed Sonar API key.
 
 Requires a Perplexity plan with Computer access, the official `perplexity` CLI
-(not `pplx`), and Hermes `>=0.22.6`. One provider named `perplexity` may be
-active at a time.
+(not `pplx`), and Hermes `>=0.22.6`. The provider id is
+`perplexity-subscription-cli`; Hermes's own `perplexity` web-search provider is
+a different thing, and only one provider of this id may be active at a time.
 
 ## Architecture
 
 ```
 Hermes AIAgent
-  └─ provider profile "perplexity"  (auth_type: external_process, in-process client)
+  └─ provider profile "perplexity-subscription-cli"  (auth_type: external_process, in-process client)
        └─ Client.create()  →  transport.complete()
             ├─ _prepare()   validate model id, message roles, tool-call history,
             │               tool schemas (JSON Schema 2020-12)
@@ -65,7 +66,7 @@ Verify it before touching Hermes:
 
 ## Guided onboarding
 
-`perplexity` implements `setup_status()` and `missing_command_hint()`, so
+The provider implements `setup_status()` and `missing_command_hint()`, so
 `hermes model` tells you what is wrong instead of failing during the first
 inference:
 
@@ -85,7 +86,7 @@ software or runs inference.
 Once the plugin is listed in the Hermes catalog:
 
 ```sh
-hermes plugins install perplexity
+hermes plugins install perplexity-subscription-cli
 ```
 
 Until then, install straight from GitHub at a pinned commit:
@@ -99,7 +100,7 @@ Then select **Perplexity (subscription)** in `hermes model`, or run it
 directly:
 
 ```sh
-hermes chat --provider perplexity -m light -q "Reply only CHECK_OK. No tools."
+hermes chat --provider perplexity-subscription-cli -m light -q "Reply only CHECK_OK. No tools."
 ```
 
 `hermes plugins install` accepts a catalog name, a Git URL or an
@@ -107,7 +108,7 @@ hermes chat --provider perplexity -m light -q "Reply only CHECK_OK. No tools."
 the tree into the Hermes home instead:
 
 ```sh
-cp -r . "$HERMES_HOME/plugins/perplexity"
+cp -r . "$HERMES_HOME/plugins/perplexity-subscription-cli"
 ```
 
 Each Hermes home (profile) needs its own install.
@@ -117,7 +118,7 @@ Each Hermes home (profile) needs its own install.
 Switch to another provider first, then:
 
 ```sh
-hermes plugins uninstall perplexity
+hermes plugins uninstall perplexity-subscription-cli
 ```
 
 Removal touches only the plugin directory and its registration; no Hermes
@@ -252,6 +253,10 @@ failure reasons before drawing conclusions from a single trial.
 
 ## Compatibility notes
 
+- Provider id: `perplexity-subscription-cli` (renamed from `perplexity` in
+  1.3.0 so it cannot collide with Hermes's own `perplexity` web-search
+  provider). Update any `model.provider: perplexity` or
+  `--provider perplexity` reference.
 - `requires_hermes: ">=0.22.6"` — the first release with every hook this
   plugin implements (`setup_reasoning_efforts`, `setup_status`,
   `discover_models`, `create_client`, `supports_streaming`) and a setup flow

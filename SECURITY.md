@@ -2,7 +2,7 @@
 
 ## What this plugin does with your data
 
-`perplexity` is an unofficial model-provider plugin. It never stores, reads or
+`perplexity-subscription-cli` is an unofficial model-provider plugin. It never stores, reads or
 refreshes credentials itself: sign-in is owned by the official Perplexity CLI,
 which keeps its own session. The plugin reads only `login --status`'s `state`
 field and never prints account metadata.

@@ -72,7 +72,7 @@ class Subscription(ProviderProfile):
     def fetch_models(self, **kwargs):
         return [row['id'] for row in self.discover_models(**kwargs) or []] or None
 
-register_provider(Subscription(name='perplexity', display_name='Perplexity (subscription)',
+register_provider(Subscription(name='perplexity-subscription-cli', display_name='Perplexity (subscription)',
     description='Perplexity Computer via subscription CLI',auth_type='external_process',
     process_command=transport.COMMAND[0],process_args=transport.COMMAND[1:],base_url='https://perplexity-subscription.invalid/v1',
     setup_reasoning_efforts=setup_efforts,
